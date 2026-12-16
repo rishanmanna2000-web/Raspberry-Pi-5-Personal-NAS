@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Quick health check for Raspberry Pi 5 Personal NAS (OpenMediaVault + Samba + SATA).
+set -euo pipefail
+
+echo "=== Host & Uptime ==="
+hostname -I || true
+uptime
+
+if command -v vcgencmd >/dev/null 2>&1; then
+  echo ""
+  echo "=== Raspberry Pi 5 Thermals & Throttling ==="
+  vcgencmd measure_temp
+  vcgencmd get_throttled
+fi
+
+echo ""
+echo "=== Core NAS Services ==="
+for svc in openmediavault-engined smbd nmbd smartd; do
+  if systemctl list-unit-files | grep -q "^${svc}.service"; then
+    printf "%-28s %s\n" "$svc" "$(systemctl is-active "$svc" || true)"
+  fi
+done
+
+echo ""
+echo "=== Mounted Storage Usage ==="
+df -hT -x tmpfs -x devtmpfs
+
+echo ""
+echo "=== Block Devices ==="
+lsblk -o NAME,SIZE,MODEL,TRAN,FSTYPE,MOUNTPOINT
