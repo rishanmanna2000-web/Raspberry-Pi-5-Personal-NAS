@@ -13,5 +13,8 @@ echo "=== Detected block devices ==="
 lsblk -o NAME,SIZE,TYPE,TRAN,FSTYPE,MOUNTPOINT
 
 echo ""
-echo "Prerequisites complete. Reboot if kernel packages were updated, then run:"
+echo "Prerequisites complete. Next, run the OMV pre-install script and reboot:"
+echo "  wget -O - https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/preinstall | sudo bash"
+echo "  sudo reboot"
+echo "Then reconnect via SSH and run the main OMV install script:"
 echo "  wget -O - https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/install | sudo bash"

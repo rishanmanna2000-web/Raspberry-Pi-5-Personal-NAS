@@ -71,11 +71,18 @@ Look for your SATA device (typically `/dev/sda`, `/dev/sdb`, etc.) with `TRAN=us
 ---
 
 ### Step 3: Install OpenMediaVault (OMV)
-OpenMediaVault provides a clean web UI for managing storage, filesystems, users, SMART alerts, and SMB shares. Install OMV using the official OpenMediaVault Plugin Developers install script:
+OpenMediaVault provides a clean web UI for managing storage, filesystems, users, SMART alerts, and SMB shares.
 
-```bash
-wget -O - https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/install | sudo bash
-```
+1. **Run the pre-install script and reboot** (this configures persistent Ethernet naming so you don't lose network access during setup):
+   ```bash
+   wget -O - https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/preinstall | sudo bash
+   sudo reboot
+   ```
+
+2. **Reconnect via SSH and run the main install script:**
+   ```bash
+   wget -O - https://github.com/OpenMediaVault-Plugin-Developers/installScript/raw/master/install | sudo bash
+   ```
 
 > **Note:** Installation takes several minutes and reconfigures network interfaces cleanly via `netplan`/`systemd-networkd`. Once finished, reboot if not automatically rebooted:
 > ```bash
