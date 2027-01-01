@@ -14,12 +14,18 @@ if command -v vcgencmd >/dev/null 2>&1; then
 fi
 
 echo ""
-echo "=== Core NAS Services ==="
-for svc in openmediavault-engined smbd nmbd smartd; do
+echo "=== Core NAS & Container Services ==="
+for svc in openmediavault-engined smbd nmbd smartd docker containerd; do
   if systemctl list-unit-files | grep -q "^${svc}.service"; then
     printf "%-28s %s\n" "$svc" "$(systemctl is-active "$svc" || true)"
   fi
 done
+
+if command -v docker >/dev/null 2>&1; then
+  echo ""
+  echo "=== Running Docker Containers ==="
+  sudo docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}" || true
+fi
 
 echo ""
 echo "=== Mounted Storage Usage ==="

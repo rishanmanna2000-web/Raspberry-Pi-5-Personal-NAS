@@ -1,6 +1,6 @@
 # Personal Network-Attached Storage (NAS) — Raspberry Pi 5 & OpenMediaVault
 
-A complete build and configuration guide for turning a **Raspberry Pi 5** into a low-power **Personal Network-Attached Storage (NAS)** server using **Raspberry Pi OS Lite (64-bit)** and **OpenMediaVault (OMV)** to manage external SATA drives, static LAN networking, SMART health monitoring, and cross-platform **SMB/CIFS** file shares.
+A complete build and configuration guide for turning a **Raspberry Pi 5** into a low-power **Personal Network-Attached Storage (NAS)** and self-hosted cloud server using **Raspberry Pi OS Lite (64-bit)**, **OpenMediaVault (OMV)**, **OMV-Extras + Docker Compose**, and **Nextcloud**—managing external SATA/SSD drives, static LAN networking, SMART health monitoring, and cross-platform **SMB/CIFS** file shares.
 
 ---
 
@@ -8,19 +8,20 @@ A complete build and configuration guide for turning a **Raspberry Pi 5** into a
 
 ```text
 ┌───────────────────────────┐       USB 3.0 (5 Gbps)       ┌──────────────────────────────┐
-│      Raspberry Pi 5       │ ◄──────────────────────────► │  External SATA Drive(s)      │
-│  Raspberry Pi OS Lite 64  │                              │  (Powered SATA-to-USB / Bay) │
-│  OpenMediaVault + Samba   │                              │  ext4 Filesystem + SMART     │
+│      Raspberry Pi 5       │ ◄──────────────────────────► │  External SATA / SSD Drives  │
+│  Raspberry Pi OS Lite 64  │                              │  • 128 GB SSD (compose,      │
+│  OMV + Samba (:445)       │                              │    appdata, Nextcloud data)  │
+│  Docker + Nextcloud(:8080)│                              │  • SATA HDDs (ext4 + SMART)  │
 └─────────────┬─────────────┘                              └──────────────────────────────┘
               │ Gigabit Ethernet (LAN)
               ▼
    ┌─────────────────────┐
    │   Router / Switch   │  (Static IP / DHCP Reservation)
    └──────────┬──────────┘
-              │ SMB / CIFS (Port 445)
+              │ SMB (:445) · OMV UI (:80) · Nextcloud (:8080)
     ┌─────────┼──────────┐
     ▼         ▼          ▼
- Windows    macOS      Linux
+ Windows    macOS      Linux / Browser
 ```
 
 ---
@@ -148,15 +149,73 @@ For reliable mapped network drives, assign a permanent LAN IP using **either** a
 
 ---
 
+### Step 8: Install OMV-Extras & Docker Compose Plugin
+To run containerized apps alongside OMV:
+
+1. **Install OMV-Extras** (unlocks community plugins in OpenMediaVault):
+   ```bash
+   wget https://github.com/OpenMediaVault-Plugin-Developers/packages/raw/master/install/openmediavault-omvextrasorg_latest_all8.deb
+   sudo dpkg -i openmediavault-omvextrasorg_latest_all8.deb
+   sudo apt-get update
+   ```
+2. **Install Docker & OMV Compose Plugin:**
+   - In the OMV Web UI, navigate to **System > Plugins**.
+   - Search for and install **`openmediavault-compose`** (which installs Docker Engine & Docker Compose alongside the Compose management UI).
+
+---
+
+### Step 9: Configure OMV Compose Shared Folders (128 GB SSD)
+1. Under **Storage > Shared Folders**, create two dedicated folders on the **128 GB SSD**:
+   - `compose` — stores Docker Compose definitions and stack directories
+   - `appdata` — stores persistent container configuration/data
+2. Navigate to **Services > Compose > Settings** and link the **`compose`** and **`appdata`** shared folders accordingly, then save and apply.
+
+> **SSH Workspace Note:** Over SSH, local workspace directories `~/log-analyzer` and `~/nextcloud/{app,db,data}` were also created under `/home/rishan/` (`mkdir -p ~/log-analyzer ~/nextcloud/{app,db,data}`). Note that the **live Nextcloud stack** runs directly from OMV's **`compose`** directory on the SSD rather than `~/nextcloud`.
+
+---
+
+### Step 10: Deploy Nextcloud + MariaDB via OMV Compose
+1. In the OMV Web UI, go to **Services > Compose > Files > + (Add)** and create a `nextcloud` stack using [`docker/nextcloud/compose.yml`](docker/nextcloud/compose.yml) (and set strong passwords matching [`docker/nextcloud/.env.example`](docker/nextcloud/.env.example)):
+   - **`nextcloud-db` (`mariadb:11.8`, internal port `3306`):**
+     - Command: `--transaction-isolation=READ-COMMITTED --binlog-format=ROW`
+     - Volume: `./db:/var/lib/mysql`
+   - **`nextcloud-app` (`nextcloud:apache`, mapped to `8080:80`):**
+     - Uses host port `8080` so it does not conflict with OpenMediaVault's Web UI on port `80`
+     - Volumes: `./app:/var/www/html` and `./data:/var/www/html/data`
+2. Select the `nextcloud` stack and click **Up** to deploy both containers.
+3. Verify over SSH that both containers are running:
+   ```bash
+   sudo docker ps
+   ```
+   Confirm both `nextcloud-app` and `nextcloud-db` report `Up`.
+
+---
+
+### Step 11: Complete Nextcloud Web Setup
+1. Open **`http://<PI_LAN_IP>:8080`** in your browser.
+2. Create the Nextcloud **admin** account.
+3. Under **Storage & database**, choose **MySQL/MariaDB** and enter the matching container database settings:
+   - **Database user:** `nextcloud`
+   - **Database password:** *(password configured for `MYSQL_PASSWORD` in the MariaDB container)*
+   - **Database name:** `nextcloud`
+   - **Database host:** `db`
+4. Finish setup to launch your self-hosted Nextcloud dashboard.
+
+---
+
 ## Repository Contents
 
 ```text
-├── README.md                     # Full build, OMV, SATA, networking & SMB guide
+├── README.md                     # Full build, OMV, SATA, Docker Compose & Nextcloud guide
 ├── LICENSE                       # MIT License
 ├── .gitignore
+├── docker/
+│   └── nextcloud/
+│       ├── compose.yml           # Nextcloud (nextcloud:apache) + MariaDB 11.8 stack
+│       └── .env.example          # Template environment variables for database passwords
 └── scripts/
     ├── setup-omv-prereqs.sh      # System update, storage tools & disk detection script
-    └── nas-health-check.sh       # Pi 5 thermals, OMV/Samba services, mounts & SMART status
+    └── nas-health-check.sh       # Pi 5 thermals, OMV/Samba/Docker services, mounts & containers
 ```
 
 ## Useful Diagnostics
