@@ -14,12 +14,19 @@ if command -v vcgencmd >/dev/null 2>&1; then
 fi
 
 echo ""
-echo "=== Core NAS & Container Services ==="
-for svc in openmediavault-engined smbd nmbd smartd docker containerd; do
+echo "=== Core NAS, Container & VPN Services ==="
+for svc in openmediavault-engined smbd nmbd smartd docker containerd tailscaled; do
   if systemctl list-unit-files | grep -q "^${svc}.service"; then
     printf "%-28s %s\n" "$svc" "$(systemctl is-active "$svc" || true)"
   fi
 done
+
+if command -v tailscale >/dev/null 2>&1; then
+  echo ""
+  echo "=== Tailscale Status ==="
+  tailscale ip -4 || true
+  tailscale status || true
+fi
 
 if command -v docker >/dev/null 2>&1; then
   echo ""

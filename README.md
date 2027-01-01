@@ -1,6 +1,6 @@
 # Personal Network-Attached Storage (NAS) — Raspberry Pi 5 & OpenMediaVault
 
-A complete build and configuration guide for turning a **Raspberry Pi 5** into a low-power **Personal Network-Attached Storage (NAS)** and self-hosted cloud server using **Raspberry Pi OS Lite (64-bit)**, **OpenMediaVault (OMV)**, **OMV-Extras + Docker Compose**, and **Nextcloud**—managing external SATA/SSD drives, static LAN networking, SMART health monitoring, and cross-platform **SMB/CIFS** file shares.
+A complete build and configuration guide for turning a **Raspberry Pi 5** into a low-power **Personal Network-Attached Storage (NAS)** and self-hosted cloud server using **Raspberry Pi OS Lite (64-bit)**, **OpenMediaVault (OMV)**, **OMV-Extras + Docker Compose**, **Nextcloud**, and **Tailscale**—managing external SATA/SSD drives, static LAN networking, SMART health monitoring, cross-platform **SMB/CIFS** shares, and encrypted remote access.
 
 ---
 
@@ -12,16 +12,19 @@ A complete build and configuration guide for turning a **Raspberry Pi 5** into a
 │  Raspberry Pi OS Lite 64  │                              │  • 128 GB SSD (compose,      │
 │  OMV + Samba (:445)       │                              │    appdata, Nextcloud data)  │
 │  Docker + Nextcloud(:8080)│                              │  • SATA HDDs (ext4 + SMART)  │
-└─────────────┬─────────────┘                              └──────────────────────────────┘
-              │ Gigabit Ethernet (LAN)
-              ▼
-   ┌─────────────────────┐
-   │   Router / Switch   │  (Static IP / DHCP Reservation)
-   └──────────┬──────────┘
-              │ SMB (:445) · OMV UI (:80) · Nextcloud (:8080)
-    ┌─────────┼──────────┐
-    ▼         ▼          ▼
- Windows    macOS      Linux / Browser
+│  Tailscale Mesh VPN       │                              └──────────────────────────────┘
+└───────┬───────────┬───────┘
+        │           │ Encrypted Tailscale Tunnel (Remote Devices)
+        │           └───────────────────────────────────────────┐
+        │ Gigabit Ethernet (LAN)                                │
+        ▼                                                       ▼
+┌─────────────────────┐                                 ┌──────────────────────┐
+│   Router / Switch   │  (Static IP / DHCP Reservation) │  Remote Clients      │
+└──────────┬──────────┘                                 │  (Tailscale Client)  │
+           │ SMB (:445) · OMV (:80) · Nextcloud (:8080) └──────────────────────┘
+  ┌────────┼──────────┐
+  ▼        ▼          ▼
+Windows  macOS      Linux / Browser
 ```
 
 ---
@@ -200,6 +203,29 @@ To run containerized apps alongside OMV:
    - **Database name:** `nextcloud`
    - **Database host:** `db`
 4. Finish setup to launch your self-hosted Nextcloud dashboard.
+
+---
+
+### Step 12: Set Up Tailscale for Remote Access (Pi & Client)
+**Tailscale** creates a WireGuard-based mesh VPN between the Raspberry Pi 5 and your client devices so you can reach OMV, Nextcloud, SMB shares, and SSH securely from outside your home network without opening router ports.
+
+1. **Install & Authenticate Tailscale on the Raspberry Pi 5:**
+   ```bash
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
+   Open the login URL printed in the terminal to authorize the Pi in your tailnet, then verify its Tailscale IP:
+   ```bash
+   tailscale ip -4
+   tailscale status
+   ```
+2. **Install Tailscale on Client Devices:**
+   - Install the Tailscale app on your Windows, macOS, Linux, iOS, or Android client and sign in to the **same Tailscale account**.
+3. **Access Services Remotely Over Tailscale:**
+   - **OMV Web UI:** `http://<PI_TAILSCALE_IP>`
+   - **Nextcloud:** `http://<PI_TAILSCALE_IP>:8080` *(if Nextcloud blocks the Tailscale IP or MagicDNS hostname with an untrusted-domain warning, add it to `trusted_domains` in Nextcloud's `config/config.php`)*
+   - **SMB Shares:** `\\<PI_TAILSCALE_IP>\<ShareName>` (Windows) or `smb://<PI_TAILSCALE_IP>/<ShareName>` (macOS)
+   - **SSH:** `ssh <username>@<PI_TAILSCALE_IP>`
 
 ---
 
